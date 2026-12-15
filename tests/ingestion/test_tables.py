@@ -1,4 +1,4 @@
-from app.ingestion.tables import split_bullet_row, table_to_lines
+from app.ingestion.tables import split_bullet_row, split_section, table_to_lines
 
 
 def test_rows_use_column_names_and_flatten_wrapped_cells() -> None:
@@ -79,3 +79,8 @@ def test_bullets_are_not_paired_when_counts_differ() -> None:
 
 def test_empty_table_gives_no_lines() -> None:
     assert table_to_lines([["", None], [None, ""]]) == []
+
+
+def test_split_section_separates_the_label_from_the_content() -> None:
+    assert split_section("I. General | a) Fees | ATM · ₹5") == ("I. General | a) Fees", "ATM · ₹5")
+    assert split_section("ATM · ₹5") == ("", "ATM · ₹5")

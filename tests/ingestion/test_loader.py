@@ -1,9 +1,13 @@
+from datetime import date
 from pathlib import Path
 
 import pymupdf
 import pytest
 
-from app.ingestion.loader import extract_page, load_document, load_titles
+from app.ingestion.loader import extract_page, load_document, load_sources
+from app.ingestion.models import SourceInfo
+
+FEES_SOURCE = SourceInfo(title="Fee Schedule", publisher="Bank", doc_type="fees", source_url="u")
 
 
 @pytest.fixture
@@ -32,7 +36,7 @@ def pdf_path(tmp_path: Path) -> Path:
 
 
 def test_load_document_separates_tables_from_text(pdf_path: Path) -> None:
-    first, second = load_document(pdf_path, {"fees.pdf": "Fee Schedule"})
+    first, second = load_document(pdf_path, {"fees.pdf": FEES_SOURCE})
 
     assert (first.doc_id, first.filename, first.title) == ("fees", "fees.pdf", "Fee Schedule")
     assert first.text.split("\n") == ["Intro paragraph", "Closing paragraph"]
@@ -40,15 +44,23 @@ def test_load_document_separates_tables_from_text(pdf_path: Path) -> None:
     assert (second.page_number, second.text, second.tables) == (2, "", [])
 
 
-def test_load_document_requires_a_title(pdf_path: Path) -> None:
-    with pytest.raises(ValueError, match="no title for 'fees.pdf'"):
+def test_load_document_requires_a_listed_source(pdf_path: Path) -> None:
+    with pytest.raises(ValueError, match="'fees.pdf' is not listed"):
         load_document(pdf_path, {})
 
 
-def test_load_titles_reads_sources_csv(tmp_path: Path) -> None:
-    sources = tmp_path / "sources.csv"
-    sources.write_text("filename,title\na.pdf,Bank A – Fees\n", encoding="utf-8")
-    assert load_titles(sources) == {"a.pdf": "Bank A – Fees"}
+def test_load_sources_reads_metadata_and_allows_a_missing_date(tmp_path: Path) -> None:
+    sources_csv = tmp_path / "sources.csv"
+    sources_csv.write_text(
+        "filename,title,source_url,publisher,doc_type,date,download\n"
+        "a.pdf,Bank A – Fees,https://a.example/f.pdf,Bank A,fees,2026-10-01,auto\n"
+        "b.pdf,Bank B,https://b.example/f.pdf,Bank B,tnc,,auto\n",
+        encoding="utf-8",
+    )
+    sources = load_sources(sources_csv)
+    assert sources["a.pdf"].title == "Bank A – Fees"
+    assert sources["a.pdf"].date == date(2026, 10, 1)
+    assert sources["b.pdf"].date is None
 
 
 def extract_lines(items: list[tuple[int, int, str, str]]) -> list[str]:

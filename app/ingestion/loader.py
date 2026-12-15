@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pymupdf
 
-from app.ingestion.models import HEADING_MARK, PageRecord
+from app.ingestion.models import HEADING_MARK, PageRecord, SourceInfo
 from app.ingestion.tables import table_to_lines
 
 _MAX_HEADING_CHARS = 120
@@ -21,17 +21,26 @@ class _Line:
     bold: bool
 
 
-def load_titles(sources_csv: Path) -> dict[str, str]:
-    """Return document titles keyed by filename."""
+def load_sources(sources_csv: Path) -> dict[str, SourceInfo]:
+    """Return document metadata keyed by filename."""
     with sources_csv.open(encoding="utf-8", newline="") as f:
-        return {row["filename"].strip(): row["title"].strip() for row in csv.DictReader(f)}
+        return {
+            row["filename"].strip(): SourceInfo(
+                title=row["title"].strip(),
+                publisher=row["publisher"].strip(),
+                doc_type=row["doc_type"].strip(),
+                source_url=row["source_url"].strip(),
+                date=row["date"].strip() or None,
+            )
+            for row in csv.DictReader(f)
+        }
 
 
-def load_document(pdf_path: Path, titles: dict[str, str]) -> list[PageRecord]:
+def load_document(pdf_path: Path, sources: dict[str, SourceInfo]) -> list[PageRecord]:
     """Return one record per page, including blank pages (the cleaner drops those)."""
-    title = titles.get(pdf_path.name)
-    if not title:
-        raise ValueError(f"no title for {pdf_path.name!r}; add it to the sources CSV")
+    source = sources.get(pdf_path.name)
+    if source is None:
+        raise ValueError(f"{pdf_path.name!r} is not listed in the sources CSV")
     with pymupdf.open(pdf_path) as doc:
         records = []
         for number, page in enumerate(doc, start=1):
@@ -40,7 +49,7 @@ def load_document(pdf_path: Path, titles: dict[str, str]) -> list[PageRecord]:
                 PageRecord(
                     doc_id=pdf_path.stem,
                     filename=pdf_path.name,
-                    title=title,
+                    title=source.title,
                     page_number=number,
                     text=text,
                     tables=tables,

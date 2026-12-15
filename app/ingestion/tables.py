@@ -36,6 +36,12 @@ def table_to_lines(rows: Sequence[Row]) -> list[str]:
     return lines
 
 
+def split_section(line: str) -> tuple[str, str]:
+    """Split a row-line into its section label ("" if none) and its content."""
+    section, _, content = line.rpartition(SECTION_SEPARATOR)
+    return section, content
+
+
 def split_bullet_row(row: list[str]) -> list[list[str]]:
     """Split a row holding several bulleted services, only if every cell's count matches."""
     filled = [i for i, cell in enumerate(row) if cell]
