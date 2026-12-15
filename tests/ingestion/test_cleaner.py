@@ -68,6 +68,11 @@ def test_drop_repeated_lines_matches_spaced_out_page_footer() -> None:
     assert drop_repeated_lines(texts, threshold=0.6, edge_lines=3) == ["First", "Second"]
 
 
+def test_drop_repeated_lines_matches_bold_headers_marked_as_headings() -> None:
+    texts = ["## P a g e 1 | 2\nFirst", "## P a g e 2 | 2\nSecond"]
+    assert drop_repeated_lines(texts, threshold=0.6, edge_lines=3) == ["First", "Second"]
+
+
 def test_drop_repeated_lines_keeps_repeats_in_the_page_body() -> None:
     texts = ["a1\na2\nComplimentary\na3\na4", "b1\nb2\nComplimentary\nb3\nb4"]
     assert drop_repeated_lines(texts, threshold=0.6, edge_lines=2) == texts

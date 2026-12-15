@@ -3,7 +3,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from app.ingestion.loader import load_document, load_titles
+from app.ingestion.loader import extract_page, load_document, load_titles
 
 
 @pytest.fixture
@@ -49,3 +49,46 @@ def test_load_titles_reads_sources_csv(tmp_path: Path) -> None:
     sources = tmp_path / "sources.csv"
     sources.write_text("filename,title\na.pdf,Bank A – Fees\n", encoding="utf-8")
     assert load_titles(sources) == {"a.pdf": "Bank A – Fees"}
+
+
+def extract_lines(items: list[tuple[int, int, str, str]]) -> list[str]:
+    """Write (x, y, font, text) items on a page and return the extracted lines."""
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        for x, y, font, text in items:
+            page.insert_text((x, y), text, fontname=font)
+        return extract_page(page)[0].split("\n")
+
+
+BOLD, PLAIN = "hebo", "helv"
+
+
+def test_bold_lines_are_marked_as_headings() -> None:
+    lines = extract_lines([(50, 50, BOLD, "CREDIT LIMIT"), (50, 80, PLAIN, "The Bank sets it.")])
+    assert lines == ["## CREDIT LIMIT", "The Bank sets it."]
+
+
+@pytest.mark.parametrize("text", ["12", "Use the facilities available 24x7.", "ill " * 31])
+def test_bold_numbers_sentences_and_long_lines_are_not_headings(text: str) -> None:
+    assert not extract_lines([(50, 50, BOLD, text)])[0].startswith("##")
+
+
+def test_bold_term_beside_normal_text_is_not_a_heading() -> None:
+    lines = extract_lines([(50, 50, BOLD, "Note"), (200, 50, PLAIN, "applies to all cards")])
+    assert not any(line.startswith("##") for line in lines)
+
+
+def test_stray_lowercase_bold_word_is_not_a_heading() -> None:
+    lines = extract_lines([(50, 50, PLAIN, "Quote the card"), (50, 70, BOLD, "number")])
+    assert lines == ["Quote the card", "number"]
+
+
+def test_wrapped_heading_is_joined_but_separate_headings_are_not() -> None:
+    lines = extract_lines(
+        [
+            (50, 50, BOLD, "Savings Account (excluding BSBD, KCC"),
+            (50, 70, BOLD, "and Salary Package)"),
+            (50, 120, BOLD, "INTEREST"),
+        ]
+    )
+    assert lines == ["## Savings Account (excluding BSBD, KCC and Salary Package)", "## INTEREST"]

@@ -6,7 +6,7 @@ from collections import Counter
 from collections.abc import Sequence
 
 from app.core.config import SymbolRule
-from app.ingestion.models import PageRecord
+from app.ingestion.models import HEADING_MARK, PageRecord
 
 # NFKC turns "5½" into "51⁄2" and "500¹" into "5001", so separate these from a digit first.
 _FRACTION_OR_SUPERSCRIPT = re.compile(r"(?<=\d)(?=[¼-¾⅐-⅞¹²³⁰⁴-⁹])")
@@ -32,6 +32,7 @@ def apply_symbol_rules(text: str, rules: Sequence[SymbolRule]) -> str:
 
 def _line_key(line: str) -> str:
     """Return a comparison key that ignores spacing, case and page numbers."""
+    line = line.removeprefix(HEADING_MARK)
     if _PAGE_NUMBER.fullmatch(line):
         return "<page-number>"
     return re.sub(r"\s+", "", line).casefold()

@@ -1,12 +1,24 @@
 """Load source PDFs as one record per page, with tables separated from the text."""
 
 import csv
+from dataclasses import dataclass
 from pathlib import Path
 
 import pymupdf
 
-from app.ingestion.models import PageRecord
+from app.ingestion.models import HEADING_MARK, PageRecord
 from app.ingestion.tables import table_to_lines
+
+_MAX_HEADING_CHARS = 120
+
+
+@dataclass(frozen=True)
+class _Line:
+    """One extracted text line with its position and weight."""
+
+    text: str
+    box: pymupdf.Rect
+    bold: bool
 
 
 def load_titles(sources_csv: Path) -> dict[str, str]:
@@ -46,12 +58,73 @@ def extract_page(page: pymupdf.Page) -> tuple[str, list[str]]:
 
 
 def _text_outside(page: pymupdf.Page, areas: list[pymupdf.Rect]) -> str:
-    """Return the page text, skipping lines whose centre lies inside one of the areas."""
-    kept = []
+    """Return the page text without table areas, with heading lines marked."""
+    lines = []
     for block in page.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]:
         for line in block["lines"]:
             box = pymupdf.Rect(line["bbox"])
-            centre = pymupdf.Point((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
-            if not any(centre in area for area in areas):
-                kept.append("".join(span["text"] for span in line["spans"]))
-    return "\n".join(kept)
+            if not any(_centre(box) in area for area in areas):
+                text = "".join(span["text"] for span in line["spans"])
+                lines.append(_Line(text, box, _is_bold(line["spans"])))
+    return "\n".join(_mark_headings(lines))
+
+
+def _centre(box: pymupdf.Rect) -> pymupdf.Point:
+    return pymupdf.Point((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
+
+
+def _is_bold(spans: list[dict]) -> bool:
+    """Return True if all visible text is bold (by font flag or font name)."""
+    visible = [span for span in spans if span["text"].strip()]
+    return bool(visible) and all(
+        span["flags"] & pymupdf.TEXT_FONT_BOLD or "bold" in span["font"].lower() for span in visible
+    )
+
+
+def _mark_headings(lines: list[_Line]) -> list[str]:
+    """Prefix headings with HEADING_MARK, joining a heading that wraps over several lines."""
+    result: list[str] = []
+    previous_was_heading = False
+    for line in lines:
+        text = " ".join(line.text.split())
+        if not _is_heading(line, lines):
+            result.append(line.text)
+            # Whitespace-only lines do not separate the two halves of a wrapped heading.
+            previous_was_heading = previous_was_heading and not text
+            continue
+        if previous_was_heading and _continues_heading(result, text):
+            while not result[-1].strip():
+                result.pop()
+            result[-1] = f"{result[-1]} {text}"
+        elif text[0].islower():
+            result.append(line.text)  # a stray bold word from the middle of a sentence
+            previous_was_heading = False
+            continue
+        else:
+            result.append(f"{HEADING_MARK}{text}")
+        previous_was_heading = True
+    return result
+
+
+def _is_heading(line: _Line, lines: list[_Line]) -> bool:
+    """A heading is a short bold line with letters, alone on its row, not ending a sentence."""
+    text = line.text.strip()
+    if not line.bold or len(text) > _MAX_HEADING_CHARS or text.endswith((".", ";")):
+        return False
+    if not any(char.isalpha() for char in text):
+        return False
+    middle = _centre(line.box).y
+    return not any(
+        other is not line
+        and not other.bold
+        and other.text.strip()
+        and other.box.y0 < middle < other.box.y1
+        for other in lines
+    )
+
+
+def _continues_heading(result: list[str], text: str) -> bool:
+    """Return True if the last heading is clearly unfinished, or `text` reads on from it."""
+    heading = next(line for line in reversed(result) if line.strip())
+    unfinished = heading.count("(") > heading.count(")") or heading.endswith((",", "-", "&", "/"))
+    return unfinished or text[0].islower() or text[0] == "("
