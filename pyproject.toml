@@ -4,14 +4,11 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [{ name = "Moksh Grover", email = "mokshmg@gmail.com" }]
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.162.0",
-    "pre-commit>=4.7.0",
     "pydantic-settings>=2.16.1",
     "pymupdf<2",
-    "pytest>=9.1.1",
-    "ruff>=0.17.2",
     "uvicorn[standard]>=0.54.0",
 ]
 [tool.ruff]
