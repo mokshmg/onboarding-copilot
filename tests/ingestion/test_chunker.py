@@ -1,10 +1,20 @@
+from datetime import date
+
 import pytest
 
 from app.ingestion.chunker import chunk_document, split_text
 from app.ingestion.models import Chunk, PageRecord, SourceInfo
 
 SOURCE = SourceInfo(
-    title="Card Terms", publisher="Bank A", doc_type="tnc", source_url="https://a.example/t.pdf"
+    title="Card Terms",
+    doc_code="A-CC-TNC",
+    publisher="Bank A",
+    doc_type="tnc",
+    department="cards",
+    access_level="internal",
+    version="2.1",
+    effective_date=date(2026, 10, 1),
+    source="test",
 )
 
 
@@ -126,7 +136,23 @@ def test_embedding_text_has_title_and_section_but_text_does_not() -> None:
     (result,) = chunk(make_page(1, "", ["a) Fees | ATM · ₹5"]))
     assert result.embedding_text == "Card Terms\na) Fees\nATM · ₹5"
     assert result.text == "ATM · ₹5"
-    assert (result.publisher, result.source_url) == ("Bank A", "https://a.example/t.pdf")
+
+
+def test_every_chunk_carries_the_document_metadata() -> None:
+    chunks = chunk(make_page(1, "## Fees\nSee the table.", ["Fees | ATM · ₹5"]))
+    assert {c.chunk_type for c in chunks} == {"text", "table"}
+    for c in chunks:
+        assert (c.doc_code, c.publisher, c.doc_type, c.department) == (
+            "A-CC-TNC",
+            "Bank A",
+            "tnc",
+            "cards",
+        )
+        assert (c.access_level, c.version, c.effective_date) == (
+            "internal",
+            "2.1",
+            date(2026, 10, 1),
+        )
 
 
 def test_chunk_ids_are_unique_and_repeatable_and_follow_the_content() -> None:

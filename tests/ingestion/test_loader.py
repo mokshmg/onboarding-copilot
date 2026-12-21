@@ -7,7 +7,17 @@ import pytest
 from app.ingestion.loader import extract_page, load_document, load_sources
 from app.ingestion.models import SourceInfo
 
-FEES_SOURCE = SourceInfo(title="Fee Schedule", publisher="Bank", doc_type="fees", source_url="u")
+FEES_SOURCE = SourceInfo(
+    title="Fee Schedule",
+    doc_code="B-SOC",
+    publisher="Bank",
+    doc_type="fees",
+    department="retail",
+    access_level="public",
+    version="1.0",
+    effective_date=date(2026, 10, 1),
+    source="test",
+)
 
 
 @pytest.fixture
@@ -49,18 +59,65 @@ def test_load_document_requires_a_listed_source(pdf_path: Path) -> None:
         load_document(pdf_path, {})
 
 
-def test_load_sources_reads_metadata_and_allows_a_missing_date(tmp_path: Path) -> None:
+SOURCES_HEADER = (
+    "filename,title,doc_code,publisher,doc_type,department,access_level,version,"
+    "effective_date,source\n"
+)
+
+
+def write_sources(tmp_path: Path, *rows: str, header: str = SOURCES_HEADER) -> Path:
     sources_csv = tmp_path / "sources.csv"
-    sources_csv.write_text(
-        "filename,title,source_url,publisher,doc_type,date,download\n"
-        "a.pdf,Bank A – Fees,https://a.example/f.pdf,Bank A,fees,2026-10-01,auto\n"
-        "b.pdf,Bank B,https://b.example/f.pdf,Bank B,tnc,,auto\n",
-        encoding="utf-8",
+    sources_csv.write_text(header + "".join(f"{row}\n" for row in rows), encoding="utf-8")
+    return sources_csv
+
+
+def test_load_sources_reads_every_column(tmp_path: Path) -> None:
+    sources_csv = write_sources(
+        tmp_path,
+        "a.pdf, Bank A – Fees ,A-SOC,Bank A,fees,retail,public,2026.2,2026-10-01,synthetic",
+        "b.pdf,Credit Policy,A-CRP,Bank A,credit_policy,credit,internal,3.4,2026-09-15,synthetic",
     )
     sources = load_sources(sources_csv)
-    assert sources["a.pdf"].title == "Bank A – Fees"
-    assert sources["a.pdf"].date == date(2026, 10, 1)
-    assert sources["b.pdf"].date is None
+    assert sources["a.pdf"] == SourceInfo(
+        title="Bank A – Fees",
+        doc_code="A-SOC",
+        publisher="Bank A",
+        doc_type="fees",
+        department="retail",
+        access_level="public",
+        version="2026.2",
+        effective_date=date(2026, 10, 1),
+        source="synthetic",
+    )
+    assert sources["b.pdf"].access_level == "internal"
+
+
+@pytest.mark.parametrize(
+    ("access_level", "effective_date", "problem"),
+    [
+        ("Public", "2026-10-01", "access_level"),  # wrong case is a typo too
+        ("secret", "2026-10-01", "access_level"),
+        ("public", "01/10/2026", "effective_date"),
+        ("public", "", "effective_date"),
+    ],
+)
+def test_load_sources_rejects_an_invalid_value(
+    tmp_path: Path, access_level: str, effective_date: str, problem: str
+) -> None:
+    sources_csv = write_sources(
+        tmp_path, f"a.pdf,Fees,A-SOC,Bank A,fees,retail,{access_level},1.0,{effective_date},x"
+    )
+    with pytest.raises(ValueError, match=rf"(?s)'a\.pdf'.*{problem}"):
+        load_sources(sources_csv)
+
+
+def test_load_sources_rejects_an_unknown_column(tmp_path: Path) -> None:
+    header = SOURCES_HEADER.replace("department", "departmnet")
+    sources_csv = write_sources(
+        tmp_path, "a.pdf,Fees,A-SOC,Bank A,fees,retail,public,1.0,2026-10-01,x", header=header
+    )
+    with pytest.raises(ValueError, match="departmnet"):
+        load_sources(sources_csv)
 
 
 def extract_lines(items: list[tuple[int, int, str, str]]) -> list[str]:

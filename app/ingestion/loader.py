@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pymupdf
+from pydantic import ValidationError
 
 from app.ingestion.models import HEADING_MARK, PageRecord, SourceInfo
 from app.ingestion.tables import table_to_lines
@@ -22,18 +23,19 @@ class _Line:
 
 
 def load_sources(sources_csv: Path) -> dict[str, SourceInfo]:
-    """Return document metadata keyed by filename."""
+    """Return document metadata keyed by filename; a bad row raises ValueError."""
     with sources_csv.open(encoding="utf-8", newline="") as f:
-        return {
-            row["filename"].strip(): SourceInfo(
-                title=row["title"].strip(),
-                publisher=row["publisher"].strip(),
-                doc_type=row["doc_type"].strip(),
-                source_url=row["source_url"].strip(),
-                date=row["date"].strip() or None,
-            )
-            for row in csv.DictReader(f)
-        }
+        return dict(_parse_source_row(row) for row in csv.DictReader(f))
+
+
+def _parse_source_row(row: dict[str, str]) -> tuple[str, SourceInfo]:
+    """Validate one CSV row, naming the file in the error if it is invalid."""
+    values = {column: (value or "").strip() for column, value in row.items()}
+    filename = values.pop("filename", "")
+    try:
+        return filename, SourceInfo.model_validate(values)
+    except ValidationError as error:
+        raise ValueError(f"invalid sources row for {filename!r}: {error}") from error
 
 
 def load_document(pdf_path: Path, sources: dict[str, SourceInfo]) -> list[PageRecord]:

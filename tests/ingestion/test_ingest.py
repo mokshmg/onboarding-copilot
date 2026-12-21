@@ -11,8 +11,9 @@ from app.ingestion import ingest
 def settings(tmp_path: Path) -> Settings:
     sources_csv = tmp_path / "sources.csv"
     sources_csv.write_text(
-        "filename,title,source_url,publisher,doc_type,date,download\n"
-        "a.pdf,Bank A Fees,https://a.example/f.pdf,Bank A,fees,,auto\n",
+        "filename,title,doc_code,publisher,doc_type,department,access_level,version,"
+        "effective_date,source\n"
+        "a.pdf,Bank A Fees,A-SOC,Bank A,fees,retail,public,1.0,2026-10-01,test\n",
         encoding="utf-8",
     )
     return Settings(
