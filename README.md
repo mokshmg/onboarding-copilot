@@ -2,28 +2,34 @@
 
 ## Known limitations
 
-PDF table extraction is reliable for most of the corpus, with the exceptions below.
-Answers that depend on these sections should be checked against the source PDF.
+The corpus is 8 synthetic Aravali Bank PDFs made by `scripts/generate_corpus.py`. Their layout
+is clean, so they do not test the extraction problems of real-world PDFs (scanned pages,
+scrambled table cells, merged cells). Running `uv run python -m app.ingestion.ingest data/raw`
+on them shows these issues:
 
-### Standard Chartered schedule of charges: unpaired rows
+### Table chunks lose their heading
 
-Some table cells hold several services, with their fees in the next cell. They are paired only
-when the counts match. These rows do not match, so each is kept whole and a fee could be read
-against the wrong service:
+15 of the 23 table chunks have an empty `section`. Rows only get a section when the table has
+its own group label, not from the heading above the table. Two tables on the same page then
+share a chunk: in the personal loan credit policy, the risk-grade table and the approval
+matrix are joined.
 
-| Page | Section | Why it is not paired |
-|---|---|---|
-| 1 | Cheque Collection | 13 services, 11 fees (two entries are sub-headings) |
-| 2 | Cheque / ECS Return | 5 services, 4 fees (the last entry is a note) |
-| 2 | Special Account Services | 9 services, 8 fees |
-| 3 | Credit Card | Benefits of both cards share one cell |
-| 3 | Home Loan / HomeSaver, Loans Against Property | Several fees share one cell |
+Because the table sits outside the page text, a heading whose only content is a table gets
+no text of its own. It is joined to the next heading instead, for example
+`5. Escalation Matrix > 6. Common Reasons for Returning a Case`. 12 text sections have a
+joined heading. Some of these are expected (a heading directly followed by a sub-heading,
+such as `4. Interest and Charges > 4.1 Late payment fee`).
 
-**Future work:** pair services and fees by their vertical position on the page instead of by count.
+**Future work:** give each table the heading above it on the page.
 
-### Axis savings account T&C: NPS charges (pages 14–15)
+### Bullets on their own line
 
-Table extraction scrambles some words (`Initial` becomes `Initail`) and mixes text between
-neighbouring cells, so the NPS charge rows are unreliable.
+ReportLab draws a list bullet apart from its text, so `•` comes out as a line of its own in
+9 text chunks. This adds noise but loses no content.
 
-**Future work:** rebuild these cells from the page text, where the words are extracted correctly.
+**Future work:** join a lone bullet to the line after it in the cleaner.
+
+### Wrapped title heading
+
+The savings accounts title wraps onto two lines and becomes two headings:
+`Savings Accounts – Product Guide and Terms and > Conditions`.
