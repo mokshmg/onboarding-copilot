@@ -23,7 +23,16 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
+    # Only for DB tests; they refuse to run against database_url.
+    test_database_url: str | None = None
     openai_api_key: SecretStr
+
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dim: int = Field(default=1536, gt=0)
+    embedding_batch_size: int = Field(default=64, gt=0)
+    embedding_price_per_million_tokens: float = Field(default=0.02, ge=0)
+    embedding_max_attempts: int = Field(default=5, ge=1)
+    embedding_backoff_base_seconds: float = Field(default=1.0, ge=0)
 
     symbol_rules: list[SymbolRule] = DEFAULT_SYMBOL_RULES
     repeated_line_threshold: float = Field(default=0.6, gt=0, le=1)
