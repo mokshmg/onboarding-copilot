@@ -1,0 +1,9 @@
+filename,title,doc_code,publisher,doc_type,department,access_level,version,effective_date,source
+arb_kyc_cdd_policy.pdf,Know Your Customer (KYC) and Customer Due Diligence Policy,ARB-POL-KYC-01,Aravali Bank Limited,policy,compliance,public,4.2,2026-10-01,synthetic (scripts/generate_corpus.py)
+arb_schedule_of_charges.pdf,Schedule of Service Charges – Retail Banking,ARB-SOC-2026,Aravali Bank Limited,schedule_of_charges,retail,public,2026.2,2026-10-01,synthetic (scripts/generate_corpus.py)
+arb_savings_accounts_tnc.pdf,Savings Accounts – Product Guide and Terms and Conditions,ARB-SAV-TNC,Aravali Bank Limited,product_tnc,retail,public,3.0,2026-10-01,synthetic (scripts/generate_corpus.py)
+arb_credit_cards_mitc.pdf,Credit Cards – Product Guide and Most Important Terms and Conditions,ARB-CC-MITC,Aravali Bank Limited,product_tnc,cards,public,2.1,2026-10-01,synthetic (scripts/generate_corpus.py)
+arb_personal_loan_credit_policy.pdf,Personal Loan Credit Policy (Internal),ARB-CRP-PL-03,Aravali Bank Limited,credit_policy,credit,internal,3.4,2026-10-01,synthetic (scripts/generate_corpus.py)
+arb_onboarding_operations_manual.pdf,Customer Onboarding Operations Manual (Internal),ARB-OPS-ONB-07,Aravali Bank Limited,operations_manual,operations,internal,7.1,2026-10-01,synthetic (scripts/generate_corpus.py)
+arb_grievance_redressal_policy.pdf,Customer Grievance Redressal Policy,ARB-POL-GRV-01,Aravali Bank Limited,policy,customer_service,public,2.3,2026-10-01,synthetic (scripts/generate_corpus.py)
+arb_privacy_notice.pdf,Privacy and Data Protection Notice,ARB-PRV-NOT-02,Aravali Bank Limited,policy,compliance,public,2.0,2026-10-01,synthetic (scripts/generate_corpus.py)

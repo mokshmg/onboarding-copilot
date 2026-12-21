@@ -1,7 +1,20 @@
 from functools import lru_cache
+from pathlib import Path
+from typing import Self
 
-from pydantic import SecretStr
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class SymbolRule(BaseModel):
+    """A regex replacement for a symbol that PDF extraction decodes wrongly."""
+
+    pattern: str
+    replacement: str
+
+
+# Some PDF fonts map the rupee sign to a backtick, e.g. "`5,500".
+DEFAULT_SYMBOL_RULES = [SymbolRule(pattern=r"`(?=\s?\d)", replacement="₹")]
 
 
 class Settings(BaseSettings):
@@ -11,6 +24,24 @@ class Settings(BaseSettings):
 
     database_url: str
     openai_api_key: SecretStr
+
+    symbol_rules: list[SymbolRule] = DEFAULT_SYMBOL_RULES
+    repeated_line_threshold: float = Field(default=0.6, gt=0, le=1)
+    repeated_line_edge_lines: int = Field(default=3, ge=1)
+
+    sources_csv: Path = Path("data/sources.csv")
+    chunk_target_chars: int = Field(default=1600, gt=0)
+    chunk_max_chars: int = Field(default=2000, gt=0)
+    chunk_overlap_chars: int = Field(default=200, ge=0)
+
+    @model_validator(mode="after")
+    def check_chunk_sizes(self) -> Self:
+        """Reject sizes that would stop the chunker from moving forward."""
+        if self.chunk_target_chars > self.chunk_max_chars:
+            raise ValueError("chunk_target_chars must not exceed chunk_max_chars")
+        if self.chunk_overlap_chars * 2 >= self.chunk_target_chars:
+            raise ValueError("chunk_overlap_chars must be less than half of chunk_target_chars")
+        return self
 
 
 @lru_cache
