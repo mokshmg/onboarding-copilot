@@ -32,6 +32,27 @@ def test_symbol_rules_can_be_set_from_environment(monkeypatch: pytest.MonkeyPatc
     assert [(rule.pattern, rule.replacement) for rule in settings.symbol_rules] == [("~", "₹")]
 
 
+def test_embedding_defaults_and_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost:5432/test")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
+    monkeypatch.setenv("EMBEDDING_BATCH_SIZE", "16")
+
+    settings = Settings(_env_file=None)
+
+    assert (settings.embedding_model, settings.embedding_dim) == ("text-embedding-3-small", 1536)
+    assert settings.embedding_batch_size == 16
+
+
+@pytest.mark.parametrize("name", ["EMBEDDING_DIM", "EMBEDDING_BATCH_SIZE"])
+def test_embedding_sizes_must_be_positive(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost:5432/test")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
+    monkeypatch.setenv(name, "0")
+
+    with pytest.raises(ValueError, match=name.lower()):
+        Settings(_env_file=None)
+
+
 @pytest.mark.parametrize(
     ("name", "value"), [("CHUNK_TARGET_CHARS", "3000"), ("CHUNK_OVERLAP_CHARS", "800")]
 )
