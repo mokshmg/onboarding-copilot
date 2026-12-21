@@ -2,3 +2,6 @@ fastapi
 uvicorn[standard]
 pydantic-settings
 pymupdf<2
+openai
+psycopg[binary]
+pgvector
